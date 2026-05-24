@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Laporan Kehadiran Santri</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome untuk Ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Moment.js & Moment-Hijri untuk Tanggal Hijriyah -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment-hijri/2.1.2/moment-hijri.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .tab-btn.active {
+            border-bottom: 2px solid #10b981; /* Emerald 500 */
+            color: #10b981;
+            font-weight: 600;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Styling Scrollbar untuk tabel */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        .friday-highlight {
+            background-color: #fee2e2 !important; /* Red 100 */
+            color: #b91c1c !important; /* Red 700 */
+        }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <!-- Header / Dashboard -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="flex items-center gap-3 group cursor-pointer" onclick="openSettingsModal()" title="Klik untuk edit profil">
+                    <div id="logo-container" class="w-12 h-12 bg-emerald-500 rounded-full flex items-center justify-center text-white text-xl shadow-md overflow-hidden relative">
+                        <img id="logo-img" src="" class="w-full h-full object-cover hidden" alt="Logo">
+                        <i id="logo-icon" class="fa-solid fa-mosque"></i>
+                        <div class="absolute inset-0 bg-black bg-opacity-40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <i class="fa-solid fa-pen text-sm"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 id="nama-pondok-display" class="text-2xl font-bold text-gray-900 leading-tight group-hover:text-emerald-600 transition-colors">Presensi Santri</h1>
+                            <i class="fa-solid fa-pen-to-square text-gray-300 opacity-0 group-hover:opacity-100 transition-opacity text-sm"></i>
+                        </div>
+                        <p id="nama-kelas-display" class="text-sm text-gray-500">Pondok Pesantren</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col md:items-end bg-gray-50 p-3 rounded-lg border border-gray-100 shadow-inner w-full md:w-auto">
+                    <div class="flex justify-between md:justify-end items-center w-full gap-4">
+                        <div class="text-lg font-bold font-mono text-emerald-600" id="realtime-clock">00:00:00</div>
+                        <div id="friday-badge" class="hidden px-3 py-1 bg-red-100 text-red-700 text-xs font-bold rounded-full border border-red-200">
+                            <i class="fa-solid fa-triangle-exclamation mr-1"></i> JUMAT - HARI LIBUR
+                        </div>
+                    </div>
+                    <div class="text-sm font-medium mt-1 text-gray-700" id="masehi-date">Memuat tanggal...</div>
+                    <div class="text-xs text-gray-500 italic" id="hijri-date">Memuat hijriyah...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-2">
+            <div class="flex overflow-x-auto custom-scrollbar border-b border-gray-200">
+                <button onclick="switchTab('tab-santri')" id="btn-tab-santri" class="tab-btn active whitespace-nowrap py-3 px-4 text-sm font-medium text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition-colors focus:outline-none">
+                    <i class="fa-solid fa-users mr-2"></i>Data Santri
+                </button>
+                <button onclick="switchTab('tab-absensi')" id="btn-tab-absensi" class="tab-btn whitespace-nowrap py-3 px-4 text-sm font-medium text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition-colors focus:outline-none">
+                    <i class="fa-solid fa-clipboard-user mr-2"></i>Absensi Harian
+                </button>
+                <button onclick="switchTab('tab-rekap-harian')" id="btn-tab-rekap-harian" class="tab-btn whitespace-nowrap py-3 px-4 text-sm font-medium text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition-colors focus:outline-none">
+                    <i class="fa-solid fa-file-lines mr-2"></i>Rekap Harian & WA
+                </button>
+                <button onclick="switchTab('tab-rekap-bulanan')" id="btn-tab-rekap-bulanan" class="tab-btn whitespace-nowrap py-3 px-4 text-sm font-medium text-gray-500 hover:text-gray-700 hover:bg-gray-50 transition-colors focus:outline-none">
+                    <i class="fa-solid fa-calendar-days mr-2"></i>Rekap Bulanan
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- TAB 1: MANAJEMEN DATA SANTRI -->
+        <section id="tab-santri" class="tab-content active">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Form Input -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 lg:col-span-1 h-fit">
+                    <h2 class="text-lg font-semibold mb-4 border-b pb-2"><i class="fa-solid fa-user-plus mr-2 text-emerald-500"></i>Tambah Santri Baru</h2>
+                    <form id="form-santri" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nama Santri *</label>
+                            <input type="text" id="input-nama" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Asrama/Kamar *</label>
+                            <input type="text" id="input-asrama" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nama Wali *</label>
+                            <input type="text" id="input-wali" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">No. WhatsApp Wali *</label>
+                            <div class="flex">
+                                <span class="inline-flex items-center px-3 rounded-l-md border border-r-0 border-gray-300 bg-gray-50 text-gray-500 text-sm font-medium">+62</span>
+                                <input type="number" id="input-hp" required placeholder="81234567890" class="flex-1 min-w-0 block w-full px-3 py-2 rounded-none rounded-r-md border border-gray-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors">
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1">Ganti angka 0 di depan dengan +62 (sudah otomatis).</p>
+                        </div>
+                        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-4 rounded-md shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500">
+                            <i class="fa-solid fa-save mr-2"></i>Simpan Data
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Table Data -->
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100 lg:col-span-2">
+                    <div class="flex justify-between items-center mb-4 border-b pb-2">
+                        <h2 class="text-lg font-semibold"><i class="fa-solid fa-list mr-2 text-emerald-500"></i>Daftar Santri</h2>
+                        <span class="bg-emerald-100 text-emerald-800 text-xs font-medium px-2.5 py-0.5 rounded-full" id="total-santri">Total: 0</span>
+                    </div>
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Santri</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Asrama</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Wali & No WA</th>
+                                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-santri-body" class="bg-white divide-y divide-gray-200">
+                                <!-- Data Santri akan di-render di sini -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- Empty State -->
+                    <div id="santri-empty-state" class="hidden text-center py-8">
+                        <div class="text-gray-300 mb-2"><i class="fa-solid fa-folder-open text-4xl"></i></div>
+                        <p class="text-gray-500 text-sm">Belum ada data santri. Silakan tambahkan data baru.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: ABSENSI HARIAN -->
+        <section id="tab-absensi" class="tab-content">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold"><i class="fa-solid fa-clipboard-check mr-2 text-emerald-500"></i>Input Kehadiran Harian</h2>
+                        <p class="text-sm text-gray-500 mt-1">Pilih sesi dan tandai kehadiran santri.</p>
+                    </div>
+                    
+                    <!-- Pilihan Sesi -->
+                    <div class="w-full md:w-64">
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Pilih Sesi Absensi:</label>
+                        <select id="select-sesi" class="block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-emerald-500 focus:border-emerald-500 sm:text-sm rounded-md border" onchange="renderFormAbsensi()">
+                            <option value="Sesi 1 (Jam Musyawaroh)">Sesi 1 (Jam Musyawaroh)</option>
+                            <option value="Sesi 2 (Jam 15:00)">Sesi 2 (Jam 15:00)</option>
+                            <option value="Sesi 3 (Jam 16:30)">Sesi 3 (Jam 16:30)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Alert Hari Libur (Jumat) -->
+                <div id="alert-libur" class="hidden bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-r-md">
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            <i class="fa-solid fa-circle-exclamation text-red-500"></i>
+                        </div>
+                        <div class="ml-3">
+                            <h3 class="text-sm font-medium text-red-800">Hari Libur</h3>
+                            <div class="mt-2 text-sm text-red-700">
+                                <p>Hari ini adalah hari Jumat (Hari Libur). Form absensi dinonaktifkan.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Absensi -->
+                <div id="container-form-absensi">
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">No</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama Santri</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Asrama</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Status Kehadiran</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-absensi-body" class="bg-white divide-y divide-gray-200">
+                                <!-- Baris absensi akan di-render di sini -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-6 flex justify-end">
+                        <button id="btn-simpan-absensi" onclick="simpanAbsensiHarian()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 px-6 rounded-md shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500">
+                            <i class="fa-solid fa-check-double mr-2"></i>Simpan Absensi <span id="label-sesi-btn">Sesi 1</span>
+                        </button>
+                    </div>
+                </div>
+
+                 <!-- Empty State Absensi -->
+                 <div id="absensi-empty-state" class="hidden text-center py-12">
+                    <div class="text-gray-300 mb-2"><i class="fa-solid fa-users-slash text-4xl"></i></div>
+                    <p class="text-gray-500">Belum ada data santri. Tambahkan santri terlebih dahulu.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: REKAP HARIAN & WHATSAPP -->
+        <section id="tab-rekap-harian" class="tab-content">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold"><i class="fa-solid fa-file-invoice mr-2 text-emerald-500"></i>Rekap Harian & Laporan WA</h2>
+                        <p class="text-sm text-gray-500 mt-1" id="label-tanggal-rekap">Memuat tanggal...</p>
+                    </div>
+                    
+                    <div class="flex gap-2 w-full md:w-auto">
+                        <input type="date" id="filter-date-rekap" class="border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-emerald-500 focus:border-emerald-500" onchange="renderRekapHarian()">
+                        <button onclick="renderRekapHarian()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-md transition-colors" title="Refresh">
+                            <i class="fa-solid fa-rotate-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi WA Global -->
+                <div class="flex flex-wrap gap-3 mb-6 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <button onclick="generateLaporanGrupWA()" id="btn-wa-grup" class="bg-green-500 hover:bg-green-600 text-white font-medium py-2 px-4 rounded-md shadow-sm transition-colors text-sm flex items-center">
+                        <i class="fa-brands fa-whatsapp text-lg mr-2"></i> Laporan Grup (Santri Absen)
+                    </button>
+                    <button onclick="simulasiBroadcastWA()" id="btn-wa-broadcast" class="bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-md shadow-sm transition-colors text-sm flex items-center">
+                        <i class="fa-solid fa-bullhorn mr-2"></i> Simulasi Broadcast Masal
+                    </button>
+                </div>
+
+                <div id="alert-rekap-libur" class="hidden bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-r-md">
+                    <p class="text-sm text-red-700 font-medium"><i class="fa-solid fa-bed mr-2"></i>Hari yang dipilih adalah Hari Libur (Jumat). Tidak ada data absensi.</p>
+                </div>
+
+                <div id="container-tabel-rekap" class="overflow-x-auto custom-scrollbar">
+                    <table class="min-w-full divide-y divide-gray-200 border border-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Santri & Asrama</th>
+                                <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-l">Sesi 1<br><span class="text-[10px] font-normal lowercase">(Musyawaroh)</span></th>
+                                <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-l">Sesi 2<br><span class="text-[10px] font-normal lowercase">(15:00)</span></th>
+                                <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-l">Sesi 3<br><span class="text-[10px] font-normal lowercase">(16:30)</span></th>
+                                <th scope="col" class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider border-l">Aksi Laporan Wali</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-rekap-body" class="bg-white divide-y divide-gray-200">
+                            <!-- Data rekap akan di-render di sini -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: REKAP BULANAN -->
+        <section id="tab-rekap-bulanan" class="tab-content">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold"><i class="fa-solid fa-calendar-alt mr-2 text-emerald-500"></i>Rekap Bulanan (Hijriyah)</h2>
+                        <p class="text-sm text-gray-500 mt-1">Tampilan absensi berdasarkan kalender Hijriyah saat ini.</p>
+                    </div>
+                    
+                    <div class="flex items-center bg-emerald-50 px-4 py-2 rounded-lg border border-emerald-100">
+                        <i class="fa-solid fa-moon text-emerald-500 mr-2 text-xl"></i>
+                        <div>
+                            <div class="text-sm font-bold text-emerald-800" id="bulan-hijriyah-label">Bulan Hijriyah</div>
+                            <div class="text-xs text-emerald-600" id="tahun-hijriyah-label">Tahun</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto custom-scrollbar">
+                    <div class="inline-block min-w-full align-middle">
+                        <div class="border rounded-lg overflow-hidden border-gray-200">
+                            <table class="min-w-full divide-y divide-gray-200" id="tabel-bulanan">
+                                <thead class="bg-gray-50" id="thead-bulanan">
+                                    <!-- Header Hari/Tanggal Hijriyah di-generate via JS -->
+                                </thead>
+                                <tbody class="bg-white divide-y divide-gray-200" id="tbody-bulanan">
+                                    <!-- Data rekap bulanan di-generate via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4 flex flex-wrap gap-4 text-xs text-gray-500">
+                    <div class="flex items-center"><span class="w-3 h-3 rounded-full bg-green-500 mr-1"></span> H (Hadir)</div>
+                    <div class="flex items-center"><span class="w-3 h-3 rounded-full bg-yellow-400 mr-1"></span> I (Izin)</div>
+                    <div class="flex items-center"><span class="w-3 h-3 rounded-full bg-blue-500 mr-1"></span> S (Sakit)</div>
+                    <div class="flex items-center"><span class="w-3 h-3 rounded-full bg-red-500 mr-1"></span> A (Alpa)</div>
+                    <div class="flex items-center"><span class="w-3 h-3 bg-red-100 border border-red-200 mr-1"></span> Kolom Libur (Jumat)</div>
+                    <div class="flex items-center"><span class="w-3 h-3 bg-gray-100 border border-gray-200 mr-1"></span> Belum Diisi</div>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Modal Message Box Pengganti Alert -->
+    <div id="custom-modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 hidden flex items-center justify-center p-4 transition-opacity">
+        <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-6 transform transition-all scale-95 opacity-0" id="custom-modal-content">
+            <div class="text-center">
+                <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-emerald-100 mb-4" id="modal-icon-container">
+                    <i class="fa-solid fa-check text-xl text-emerald-600" id="modal-icon"></i>
+                </div>
+                <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">Sukses</h3>
+                <div class="mt-2">
+                    <p class="text-sm text-gray-500" id="modal-message">Operasi berhasil dilakukan.</p>
+                </div>
+            </div>
+            <div class="mt-5 sm:mt-6">
+                <button type="button" onclick="closeModal()" class="inline-flex justify-center w-full rounded-md border border-transparent shadow-sm px-4 py-2 bg-emerald-600 text-base font-medium text-white hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500 sm:text-sm">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pengaturan Profil (Nama & Logo) -->
+    <div id="settings-modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 z-50 hidden flex items-center justify-center p-4 transition-opacity">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 transform transition-all scale-95 opacity-0" id="settings-modal-content">
+            <div class="flex justify-between items-center mb-5 border-b pb-3">
+                <h3 class="text-lg leading-6 font-bold text-gray-900"><i class="fa-solid fa-gear text-emerald-500 mr-2"></i>Pengaturan Profil</h3>
+                <button onclick="closeSettingsModal()" class="text-gray-400 hover:text-gray-500 focus:outline-none">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <form id="form-settings" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Pondok / Aplikasi</label>
+                    <input type="text" id="input-setting-nama" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Kelas / Subjudul</label>
+                    <input type="text" id="input-setting-kelas" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Logo Pondok (Opsional)</label>
+                    <div class="flex items-center gap-4 mt-2">
+                        <div class="w-16 h-16 bg-gray-100 border border-gray-300 rounded-full flex items-center justify-center overflow-hidden shrink-0 relative">
+                            <img id="preview-setting-logo" src="" class="w-full h-full object-cover hidden">
+                            <i id="preview-setting-icon" class="fa-solid fa-image text-gray-400 text-2xl"></i>
+                        </div>
+                        <div class="flex-1">
+                            <input type="file" id="input-setting-logo" accept="image/*" class="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 transition-colors cursor-pointer" onchange="previewLogo(event)">
+                            <p class="text-xs text-gray-500 mt-1">Biarkan kosong untuk menggunakan ikon default.</p>
+                            <button type="button" onclick="hapusLogo()" id="btn-hapus-logo" class="text-xs text-red-600 hover:text-red-800 mt-1 hidden font-medium"><i class="fa-solid fa-trash mr-1"></i>Hapus Logo</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-6">
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2.5 px-4 rounded-md shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-emerald-500">
+                        <i class="fa-solid fa-save mr-2"></i>Simpan Perubahan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- State Management ---
+        let santriData = JSON.parse(localStorage.getItem('santriData')) || [];
+        // Format absensiData: { "YYYY-MM-DD": { "Sesi 1": { id_santri: "Hadir" }, "Sesi 2": {...} } }
+        let absensiData = JSON.parse(localStorage.getItem('absensiData')) || {};
+
+        // --- Settings State ---
+        let appSettings = JSON.parse(localStorage.getItem('appSettings')) || {
+            namaPondok: 'Presensi Santri',
+            namaKelas: 'Pondok Pesantren',
+            logoData: ''
+        };
+
+        // Inisialisasi awal tanggal filter rekap harian ke hari ini
+        document.getElementById('filter-date-rekap').value = moment().format('YYYY-MM-DD');
+
+        // --- Utility Functions ---
+
+        // Custom Alert/Message Box
+        function showMessage(title, message, type = 'success') {
+            const modal = document.getElementById('custom-modal');
+            const content = document.getElementById('custom-modal-content');
+            const iconContainer = document.getElementById('modal-icon-container');
+            const icon = document.getElementById('modal-icon');
+            
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').innerHTML = message; // Allow HTML for line breaks
+
+            if (type === 'success') {
+                iconContainer.className = 'mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-emerald-100 mb-4';
+                icon.className = 'fa-solid fa-check text-xl text-emerald-600';
+            } else if (type === 'error') {
+                iconContainer.className = 'mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100 mb-4';
+                icon.className = 'fa-solid fa-xmark text-xl text-red-600';
+            } else if (type === 'warning') {
+                iconContainer.className = 'mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-yellow-100 mb-4';
+                icon.className = 'fa-solid fa-exclamation text-xl text-yellow-600';
+            }
+
+            modal.classList.remove('hidden');
+            // Trigger reflow for animation
+            void modal.offsetWidth;
+            content.classList.remove('scale-95', 'opacity-0');
+            content.classList.add('scale-100', 'opacity-100');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('custom-modal');
+            const content = document.getElementById('custom-modal-content');
+            
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200); // Wait for transition
+        }
+
+        // Format nomor HP ke internasional (+62)
+        function formatPhoneNumber(phone) {
+            let cleaned = ('' + phone).replace(/\D/g, '');
+            if (cleaned.startsWith('0')) {
+                cleaned = '62' + cleaned.substring(1);
+            } else if (!cleaned.startsWith('62')) {
+                 cleaned = '62' + cleaned;
+            }
+            return '+' + cleaned;
+        }
+
+        // Format Date YYYY-MM-DD
+        function getTodayStr() {
+            return moment().format('YYYY-MM-DD');
+        }
+
+        // Cek Hari Jumat
+        function isFriday(dateStr = null) {
+            const date = dateStr ? new Date(dateStr) : new Date();
+            return date.getDay() === 5; // 0=Sun, 1=Mon, ..., 5=Fri, 6=Sat
+        }
+
+        // --- UI Updates: Clock & Dates ---
+        function updateDateTime() {
+            const now = new Date();
+            
+            // Jam Realtime
+            const timeString = now.toLocaleTimeString('id-ID', { hour12: false });
+            document.getElementById('realtime-clock').textContent = timeString;
+
+            // Tanggal Masehi
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const masehiString = now.toLocaleDateString('id-ID', options);
+            document.getElementById('masehi-date').textContent = masehiString;
+
+            // Tanggal Hijriyah (menggunakan moment-hijri)
+            const hijriString = moment().format('iD iMMMM iYYYY') + ' H';
+            document.getElementById('hijri-date').textContent = hijriString;
+
+            // Logika Badge Jumat
+            const isTodayFriday = now.getDay() === 5;
+            const badge = document.getElementById('friday-badge');
+            if (isTodayFriday) {
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        // Update setiap detik
+        setInterval(updateDateTime, 1000);
+        updateDateTime(); // Call once immediately
+
+        // --- Navigation Logic ---
+        function switchTab(tabId) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.remove('active');
+            });
+            // Remove active state from buttons
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('active');
+            });
+
+            // Show selected tab
+            document.getElementById(tabId).classList.add('active');
+            
+            // Highlight selected button
+            const btnId = 'btn-' + tabId;
+            if(document.getElementById(btnId)) {
+                document.getElementById(btnId).classList.add('active');
+            }
+
+            // Specific tab actions
+            if (tabId === 'tab-absensi') {
+                renderFormAbsensi();
+            } else if (tabId === 'tab-rekap-harian') {
+                renderRekapHarian();
+            } else if (tabId === 'tab-rekap-bulanan') {
+                renderRekapBulanan();
+            }
+        }
+
+        // --- Feature 1: Manajemen Data Santri ---
+        
+        document.getElementById('form-santri').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const nama = document.getElementById('input-nama').value.trim();
+            const asrama = document.getElementById('input-asrama').value.trim();
+            const wali = document.getElementById('input-wali').value.trim();
+            const hpRaw = document.getElementById('input-hp').value.trim();
+
+            if(!nama || !asrama || !wali || !hpRaw) return;
+
+            const id = Date.now().toString(); // Generate simple ID
+            const hpFormatted = formatPhoneNumber(hpRaw);
+
+            const newSantri = { id, nama, asrama, wali, hp: hpFormatted };
+            
+            santriData.push(newSantri);
+            saveSantriData();
+            
+            this.reset();
+            renderTableSantri();
+            showMessage('Berhasil', `Data santri <b>${nama}</b> berhasil ditambahkan.`);
+        });
+
+        function saveSantriData() {
+            localStorage.setItem('santriData', JSON.stringify(santriData));
+            document.getElementById('total-santri').textContent = `Total: ${santriData.length}`;
+        }
+
+        function hapusSantri(id) {
+            // Kita menghapus konfirmasi bawaan browser (confirm) sesuai standar aturan
+            // dan langsung menghapus data serta menampilkan pesan custom.
+            const index = santriData.findIndex(s => s.id === id);
+            if (index !== -1) {
+                const nama = santriData[index].nama;
+                santriData.splice(index, 1);
+                saveSantriData();
+                renderTableSantri();
+                
+                // Jika sedang di tab absensi, re-render
+                if(document.getElementById('tab-absensi').classList.contains('active')) renderFormAbsensi();
+                
+                showMessage('Terhapus', `Data santri <b>${nama}</b> telah dihapus dari sistem.`, 'warning');
+            }
+        }
+
+        function renderTableSantri() {
+            const tbody = document.getElementById('table-santri-body');
+            const emptyState = document.getElementById('santri-empty-state');
+            
+            tbody.innerHTML = '';
+            document.getElementById('total-santri').textContent = `Total: ${santriData.length}`;
+
+            if (santriData.length === 0) {
+                emptyState.classList.remove('hidden');
+                tbody.parentElement.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.parentElement.classList.remove('hidden');
+
+            santriData.forEach((santri, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-colors';
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${index + 1}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${santri.nama}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <span class="bg-gray-100 text-gray-700 px-2 py-1 rounded text-xs">${santri.asrama}</span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <div>${santri.wali}</div>
+                        <div class="text-xs text-blue-600">${santri.hp}</div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button onclick="hapusSantri('${santri.id}')" class="text-red-600 hover:text-red-900 bg-red-50 p-2 rounded hover:bg-red-100 transition-colors" title="Hapus">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- Feature 2: Sistem Absensi Harian ---
+
+        function renderFormAbsensi() {
+            const isTodayOff = isFriday();
+            const containerForm = document.getElementById('container-form-absensi');
+            const alertLibur = document.getElementById('alert-libur');
+            const emptyState = document.getElementById('absensi-empty-state');
+            const tbody = document.getElementById('table-absensi-body');
+            const selectSesi = document.getElementById('select-sesi');
+            
+            const sesiStr = selectSesi.value;
+            const sesiKey = sesiStr.split(' ')[0] + ' ' + sesiStr.split(' ')[1]; // "Sesi 1"
+            
+            document.getElementById('label-sesi-btn').textContent = sesiKey;
+
+            if (isTodayOff) {
+                alertLibur.classList.remove('hidden');
+                containerForm.classList.add('hidden');
+                emptyState.classList.add('hidden');
+                selectSesi.disabled = true;
+                return;
+            }
+
+            selectSesi.disabled = false;
+            alertLibur.classList.add('hidden');
+
+            if (santriData.length === 0) {
+                emptyState.classList.remove('hidden');
+                containerForm.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            containerForm.classList.remove('hidden');
+            tbody.innerHTML = '';
+
+            const today = getTodayStr();
+            // Ambil data absensi untuk hari ini dan sesi ini jika sudah ada
+            const todayData = absensiData[today] || {};
+            const sesiData = todayData[sesiKey] || {};
+
+            santriData.forEach((santri, index) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50';
+                
+                // Default status: Hadir jika belum ada data, jika ada gunakan data tersimpan
+                const currentStatus = sesiData[santri.id] || 'Hadir';
+
+                // Helper to create radio buttons
+                const createRadio = (val, label, colorClass, iconClass) => {
+                    const checked = currentStatus === val ? 'checked' : '';
+                    const idRadio = `absen_${santri.id}_${val}`;
+                    return `
+                        <label for="${idRadio}" class="cursor-pointer flex items-center justify-center p-2 rounded-md border border-transparent hover:bg-gray-100 transition-colors ${checked ? colorClass + ' bg-opacity-10 border-' + colorClass.split('-')[1] + '-200' : ''}">
+                            <input type="radio" id="${idRadio}" name="status_${santri.id}" value="${val}" class="sr-only peer" ${checked} onchange="updateRowHighlight(this)">
+                            <div class="peer-checked:font-bold peer-checked:text-${colorClass.split('-')[1]}-700 text-gray-500 flex flex-col items-center">
+                                <i class="${iconClass} mb-1 text-lg peer-checked:text-${colorClass.split('-')[1]}-600"></i>
+                                <span class="text-[10px] uppercase">${label}</span>
+                            </div>
+                        </label>
+                    `;
+                };
+
+                tr.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${index + 1}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${santri.nama}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${santri.asrama}</td>
+                    <td class="px-6 py-2 whitespace-nowrap">
+                        <div class="flex justify-center gap-2 sm:gap-4">
+                            ${createRadio('Hadir', 'Hadir', 'text-green', 'fa-solid fa-circle-check')}
+                            ${createRadio('Izin', 'Izin', 'text-yellow', 'fa-solid fa-envelope-open-text')}
+                            ${createRadio('Sakit', 'Sakit', 'text-blue', 'fa-solid fa-bed-pulse')}
+                            ${createRadio('Alpa', 'Alpa', 'text-red', 'fa-solid fa-circle-xmark')}
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Efek visual saat radio button diubah (dapat di-handle via CSS peer classes)
+        function updateRowHighlight(radio) {
+            // Logic handled mostly by Tailwind peer classes in the template
+        }
+
+        function simpanAbsensiHarian() {
+            if (isFriday()) {
+                showMessage('Gagal', 'Hari ini libur, absensi tidak dapat disimpan.', 'error');
+                return;
+            }
+
+            const today = getTodayStr();
+            const selectSesi = document.getElementById('select-sesi');
+            const sesiStr = selectSesi.value;
+            const sesiKey = sesiStr.split(' ')[0] + ' ' + sesiStr.split(' ')[1];
+
+            if (!absensiData[today]) {
+                absensiData[today] = {};
+            }
+            if (!absensiData[today][sesiKey]) {
+                absensiData[today][sesiKey] = {};
+            }
+
+            let savedCount = 0;
+            santriData.forEach(santri => {
+                const radios = document.getElementsByName(`status_${santri.id}`);
+                let status = 'Hadir'; // fallback
+                for (let radio of radios) {
+                    if (radio.checked) {
+                        status = radio.value;
+                        break;
+                    }
+                }
+                absensiData[today][sesiKey][santri.id] = status;
+                savedCount++;
+            });
+
+            localStorage.setItem('absensiData', JSON.stringify(absensiData));
+            showMessage('Berhasil', `Absensi <b>${sesiStr}</b> untuk ${savedCount} santri berhasil disimpan.`);
+        }
+
+        // --- Feature 3: Rekap Harian & WhatsApp ---
+
+        function getStatusColor(status) {
+            switch(status) {
+                case 'Hadir': return '<span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-semibold">H</span>';
+                case 'Izin': return '<span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs font-semibold">I</span>';
+                case 'Sakit': return '<span class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs font-semibold">S</span>';
+                case 'Alpa': return '<span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs font-semibold">A</span>';
+                default: return '<span class="text-gray-300">-</span>';
+            }
+        }
+
+        function renderRekapHarian() {
+            const dateInput = document.getElementById('filter-date-rekap').value;
+            if(!dateInput) return;
+
+            const isSelectedOff = isFriday(dateInput);
+            const dateObj = new Date(dateInput);
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const formattedDate = dateObj.toLocaleDateString('id-ID', options);
+            
+            document.getElementById('label-tanggal-rekap').innerHTML = `Tanggal: <b>${formattedDate}</b>`;
+
+            const tbody = document.getElementById('table-rekap-body');
+            const alertLibur = document.getElementById('alert-rekap-libur');
+            const btnGrup = document.getElementById('btn-wa-grup');
+            const btnBroadcast = document.getElementById('btn-wa-broadcast');
+            const tabelContainer = document.getElementById('container-tabel-rekap');
+
+            if (isSelectedOff) {
+                alertLibur.classList.remove('hidden');
+                tabelContainer.classList.add('hidden');
+                btnGrup.disabled = true;
+                btnBroadcast.disabled = true;
+                btnGrup.classList.add('opacity-50', 'cursor-not-allowed');
+                btnBroadcast.classList.add('opacity-50', 'cursor-not-allowed');
+                return;
+            }
+
+            alertLibur.classList.add('hidden');
+            tabelContainer.classList.remove('hidden');
+            btnGrup.disabled = false;
+            btnBroadcast.disabled = false;
+            btnGrup.classList.remove('opacity-50', 'cursor-not-allowed');
+            btnBroadcast.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            tbody.innerHTML = '';
+
+            const dataHariIni = absensiData[dateInput] || {};
+            const s1 = dataHariIni['Sesi 1'] || {};
+            const s2 = dataHariIni['Sesi 2'] || {};
+            const s3 = dataHariIni['Sesi 3'] || {};
+
+            if(santriData.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-sm text-gray-500">Belum ada data santri.</td></tr>`;
+                return;
+            }
+
+            santriData.forEach(santri => {
+                const stat1 = s1[santri.id] || null;
+                const stat2 = s2[santri.id] || null;
+                const stat3 = s3[santri.id] || null;
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 transition-colors';
+                
+                // Menentukan icon WA
+                const isAllHadir = stat1==='Hadir' && stat2==='Hadir' && stat3==='Hadir';
+                const hasEmpty = !stat1 || !stat2 || !stat3;
+                let btnClass = 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200';
+                let btnIcon = 'fa-whatsapp';
+                if(hasEmpty) {
+                    btnClass = 'bg-gray-100 text-gray-400 cursor-not-allowed';
+                } else if(!isAllHadir) {
+                    btnClass = 'bg-red-100 text-red-700 hover:bg-red-200 border border-red-300';
+                    btnIcon = 'fa-whatsapp font-bold';
+                }
+
+                tr.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap">
+                        <div class="text-sm font-medium text-gray-900">${santri.nama}</div>
+                        <div class="text-xs text-gray-500">Kmr: ${santri.asrama} | Wali: ${santri.wali}</div>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap text-center border-l">${getStatusColor(stat1)}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-center border-l">${getStatusColor(stat2)}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-center border-l">${getStatusColor(stat3)}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-center border-l">
+                        <button ${hasEmpty ? 'disabled title="Data belum lengkap"' : `onclick="kirimWAPribadi('${santri.id}', '${dateInput}')"`} 
+                                class="${btnClass} px-3 py-1.5 rounded-md text-xs font-medium transition-colors">
+                            <i class="fa-brands ${btnIcon} mr-1 text-sm"></i> Kirim ke Wali
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function buatPesanWAPribadi(santri, dateInput, s1, s2, s3) {
+            const dateObj = new Date(dateInput);
+            const formattedDate = dateObj.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            
+            // Format menggunakan %0A untuk enter
+            let pesan = `*LAPORAN KEHADIRAN SANTRI*%0A`;
+            pesan += `Pondok Pesantren%0A`;
+            pesan += `-----------------------------------%0A`;
+            pesan += `Tanggal: ${formattedDate}%0A%0A`;
+            pesan += `Bpk/Ibu Wali dari Ananda:%0A`;
+            pesan += `*Nama*: ${santri.nama}%0A`;
+            pesan += `*Asrama*: ${santri.asrama}%0A%0A`;
+            pesan += `Berikut adalah laporan kehadiran harian:%0A`;
+            pesan += `- Sesi 1 (Musyawaroh): *${s1}*%0A`;
+            pesan += `- Sesi 2 (Jam 15:00): *${s2}*%0A`;
+            pesan += `- Sesi 3 (Jam 16:30): *${s3}*%0A%0A`;
+            
+            if (s1 !== 'Hadir' || s2 !== 'Hadir' || s3 !== 'Hadir') {
+                pesan += `_Catatan: Mohon maklum jika terdapat ketidakhadiran, harap hubungi pengurus jika perlu konfirmasi lebih lanjut._%0A`;
+            } else {
+                pesan += `_Alhamdulillah ananda mengikuti kegiatan dengan baik._%0A`;
+            }
+            
+            pesan += `%0ATerima Kasih.`;
+            return pesan;
+        }
+
+        function kirimWAPribadi(idSantri, dateInput) {
+            const santri = santriData.find(s => s.id === idSantri);
+            if(!santri) return;
+
+            const dataHariIni = absensiData[dateInput] || {};
+            const s1 = (dataHariIni['Sesi 1'] || {})[idSantri] || 'Belum diisi';
+            const s2 = (dataHariIni['Sesi 2'] || {})[idSantri] || 'Belum diisi';
+            const s3 = (dataHariIni['Sesi 3'] || {})[idSantri] || 'Belum diisi';
+
+            const pesan = buatPesanWAPribadi(santri, dateInput, s1, s2, s3);
+            
+            // Buka di tab baru (wa.me)
+            window.open(`https://wa.me/${santri.hp}?text=${pesan}`, '_blank');
+        }
+
+        function simulasiBroadcastWA() {
+            const dateInput = document.getElementById('filter-date-rekap').value;
+            const isSelectedOff = isFriday(dateInput);
+            
+            if (isSelectedOff) {
+                showMessage('Info', 'Hari libur tidak perlu kirim broadcast.', 'warning');
+                return;
+            }
+
+            const dataHariIni = absensiData[dateInput] || {};
+            if(Object.keys(dataHariIni).length === 0) {
+                 showMessage('Peringatan', 'Belum ada data absensi sama sekali di tanggal ini.', 'error');
+                 return;
+            }
+
+            // Simulasi saja, menampilkan pesan sukses
+            let pesanHTML = `<p class="mb-2">Simulasi pengiriman pesan Masal (Broadcast) ke ${santriData.length} wali santri sedang berjalan.</p>`;
+            pesanHTML += `<div class="bg-gray-100 p-2 text-xs text-left rounded font-mono overflow-auto h-32">`;
+            santriData.forEach(s => {
+                pesanHTML += `<div class="text-green-600">-> Mengirim ke ${s.wali} (${s.hp})... OK</div>`;
+            });
+            pesanHTML += `</div>`;
+            
+            showMessage('Simulasi Broadcast WA', pesanHTML, 'success');
+        }
+
+        function generateLaporanGrupWA() {
+            const dateInput = document.getElementById('filter-date-rekap').value;
+            if(isFriday(dateInput)) {
+                showMessage('Info', 'Hari libur, tidak ada laporan absensi grup.', 'warning');
+                return;
+            }
+
+            const dataHariIni = absensiData[dateInput] || {};
+            const s1 = dataHariIni['Sesi 1'] || {};
+            const s2 = dataHariIni['Sesi 2'] || {};
+            const s3 = dataHariIni['Sesi 3'] || {};
+
+            let santriAbsenList = [];
+
+            santriData.forEach(santri => {
+                const stat1 = s1[santri.id];
+                const stat2 = s2[santri.id];
+                const stat3 = s3[santri.id];
+
+                // Jika ada salah satu sesi yang tidak Hadir (dan sudah diisi)
+                let alasan = [];
+                if(stat1 && stat1 !== 'Hadir') alasan.push(`S1:${stat1[0]}`); // Ambil huruf pertama (I, S, A)
+                if(stat2 && stat2 !== 'Hadir') alasan.push(`S2:${stat2[0]}`);
+                if(stat3 && stat3 !== 'Hadir') alasan.push(`S3:${stat3[0]}`);
+
+                if(alasan.length > 0) {
+                    santriAbsenList.push(`- ${santri.nama} (${santri.asrama}) [${alasan.join(', ')}]`);
+                }
+            });
+
+            const dateObj = new Date(dateInput);
+            const formattedDate = dateObj.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+            let pesan = `*LAPORAN SANTRI TIDAK HADIR*%0A`;
+            pesan += `Tanggal: ${formattedDate}%0A`;
+            pesan += `-----------------------------------%0A`;
+            
+            if(santriAbsenList.length === 0) {
+                pesan += `_Alhamdulillah, seluruh santri hadir lengkap pada hari ini._%0A`;
+            } else {
+                pesan += `Keterangan: S1 (Musyawaroh), S2 (15:00), S3 (16:30)%0A%0A`;
+                pesan += santriAbsenList.join('%0A');
+                pesan += `%0A%0A_Mohon bagi wali santri yang namanya tercantum untuk dapat menanyakan/mengkonfirmasi kondisi ananda kepada pengurus._`;
+            }
+
+            // Buka API WA untuk share general (biasanya diarahkan ke pilihan kontak/grup di web WA)
+            window.open(`https://api.whatsapp.com/send?text=${pesan}`, '_blank');
+        }
+
+        // --- Feature 4: Rekap Bulanan (Hijriyah) ---
+
+        function renderRekapBulanan() {
+            const thead = document.getElementById('thead-bulanan');
+            const tbody = document.getElementById('tbody-bulanan');
+            
+            thead.innerHTML = '';
+            tbody.innerHTML = '';
+
+            // Ambil bulan & tahun hijriyah saat ini
+            const currentHijriMonth = moment().iMonth(); // 0-11
+            const currentHijriYear = moment().iYear();
+            const monthName = moment().format('iMMMM');
+            
+            document.getElementById('bulan-hijriyah-label').textContent = monthName;
+            document.getElementById('tahun-hijriyah-label').textContent = currentHijriYear + ' H';
+
+            // Dapatkan jumlah hari dalam bulan hijriyah ini (biasanya 29 atau 30)
+            const daysInMonth = moment.iDaysInMonth(currentHijriYear, currentHijriMonth);
+
+            // Bangun Header Tabel
+            const trHead = document.createElement('tr');
+            trHead.innerHTML = `
+                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky left-0 bg-gray-50 z-10 border-r border-b min-w-[150px]">Nama Santri</th>
+            `;
+
+            // Array untuk menyimpan referensi tanggal (Masehi) dari setiap tanggal Hijriyah bulan ini
+            // Ini diperlukan karena absensiData disimpan dengan key tanggal Masehi
+            const mappingTanggal = [];
+
+            // Tanggal 1 bulan ini di Hijriyah
+            let startDate = moment(currentHijriYear + '/' + (currentHijriMonth+1) + '/1', 'iYYYY/iM/iD');
+
+            for (let i = 1; i <= daysInMonth; i++) {
+                const currMasehi = startDate.clone().add(i - 1, 'iDay'); // Tambah hari dalam hijriyah
+                const isFri = currMasehi.day() === 5;
+                const dateStrMasehi = currMasehi.format('YYYY-MM-DD');
+                
+                mappingTanggal.push({
+                    hijriDay: i,
+                    masehiStr: dateStrMasehi,
+                    isFriday: isFri
+                });
+
+                const th = document.createElement('th');
+                th.scope = 'col';
+                // Styling Header Kolom
+                th.className = `px-2 py-3 text-center text-[10px] font-medium uppercase tracking-wider border-b border-l min-w-[30px] ${isFri ? 'bg-red-100 text-red-700' : 'text-gray-500'}`;
+                th.innerHTML = `${i}<br><span class="text-[8px] font-normal lowercase">${currMasehi.format('D/M')}</span>`;
+                trHead.appendChild(th);
+            }
+            thead.appendChild(trHead);
+
+            // Render Body
+            if(santriData.length === 0) {
+                 const tr = document.createElement('tr');
+                 tr.innerHTML = `<td colspan="${daysInMonth + 1}" class="text-center py-8 text-sm text-gray-500">Belum ada data santri</td>`;
+                 tbody.appendChild(tr);
+                 return;
+            }
+
+            santriData.forEach(santri => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50';
+                
+                // Kolom Nama (Sticky)
+                const tdNama = document.createElement('td');
+                tdNama.className = 'px-4 py-2 whitespace-nowrap text-xs font-medium text-gray-900 sticky left-0 bg-white border-r z-10';
+                tdNama.textContent = santri.nama;
+                tr.appendChild(tdNama);
+
+                // Kolom Hari
+                mappingTanggal.forEach(mapDay => {
+                    const td = document.createElement('td');
+                    td.className = `px-1 py-2 whitespace-nowrap text-center text-xs border-l ${mapDay.isFriday ? 'friday-highlight' : ''}`;
+                    
+                    if (mapDay.isFriday) {
+                        td.innerHTML = '<span class="text-red-300 text-[10px]">-</span>';
+                    } else {
+                        // Logika untuk menampilkan rekap. 
+                        // Karena 1 hari ada 3 sesi, kita bisa menampilkan akumulasi (misal jika ada alpa 1 sesi, tampilkan merah).
+                        // Untuk kesederhanaan visual grid: Jika ada 'A', tampil A. Jika ada 'S', tampil S. Jika ada 'I', tampil I. Jika semua 'H', tampil H.
+                        const dataHariItu = absensiData[mapDay.masehiStr] || {};
+                        const s1 = (dataHariItu['Sesi 1'] || {})[santri.id];
+                        const s2 = (dataHariItu['Sesi 2'] || {})[santri.id];
+                        const s3 = (dataHariItu['Sesi 3'] || {})[santri.id];
+
+                        if (!s1 && !s2 && !s3) {
+                            td.innerHTML = ''; // Belum diisi
+                        } else {
+                            const stats = [s1, s2, s3].filter(Boolean); // Hapus undefined/null
+                            let displayStat = 'H'; // Default Hadir
+                            let colorClass = 'text-green-600 font-bold';
+
+                            if (stats.includes('Alpa')) {
+                                displayStat = 'A'; colorClass = 'text-red-600 font-bold bg-red-50 w-full h-full block';
+                            } else if (stats.includes('Sakit')) {
+                                displayStat = 'S'; colorClass = 'text-blue-600 font-bold bg-blue-50 w-full h-full block';
+                            } else if (stats.includes('Izin')) {
+                                displayStat = 'I'; colorClass = 'text-yellow-600 font-bold bg-yellow-50 w-full h-full block';
+                            } else if (stats.every(s => s === 'Hadir')) {
+                                displayStat = 'H'; colorClass = 'text-green-600 font-bold';
+                            }
+
+                            td.innerHTML = `<span class="${colorClass}">${displayStat}</span>`;
+                        }
+                    }
+                    tr.appendChild(td);
+                });
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        // --- Feature 5: Pengaturan Profil (Nama & Logo) ---
+        
+        function applySettings() {
+            document.getElementById('nama-pondok-display').textContent = appSettings.namaPondok;
+            document.getElementById('nama-kelas-display').textContent = appSettings.namaKelas;
+            document.title = appSettings.namaPondok + " - Laporan Kehadiran";
+
+            const logoImg = document.getElementById('logo-img');
+            const logoIcon = document.getElementById('logo-icon');
+
+            if (appSettings.logoData) {
+                logoImg.src = appSettings.logoData;
+                logoImg.classList.remove('hidden');
+                logoIcon.classList.add('hidden');
+            } else {
+                logoImg.classList.add('hidden');
+                logoIcon.classList.remove('hidden');
+            }
+        }
+
+        function openSettingsModal() {
+            document.getElementById('input-setting-nama').value = appSettings.namaPondok;
+            document.getElementById('input-setting-kelas').value = appSettings.namaKelas;
+            
+            const previewImg = document.getElementById('preview-setting-logo');
+            const previewIcon = document.getElementById('preview-setting-icon');
+            const btnHapus = document.getElementById('btn-hapus-logo');
+            
+            if (appSettings.logoData) {
+                previewImg.src = appSettings.logoData;
+                previewImg.classList.remove('hidden');
+                previewIcon.classList.add('hidden');
+                btnHapus.classList.remove('hidden');
+            } else {
+                previewImg.classList.add('hidden');
+                previewIcon.classList.remove('hidden');
+                btnHapus.classList.add('hidden');
+            }
+
+            const modal = document.getElementById('settings-modal');
+            const content = document.getElementById('settings-modal-content');
+            modal.classList.remove('hidden');
+            void modal.offsetWidth;
+            content.classList.remove('scale-95', 'opacity-0');
+            content.classList.add('scale-100', 'opacity-100');
+        }
+
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            const content = document.getElementById('settings-modal-content');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => { modal.classList.add('hidden'); }, 200);
+        }
+
+        function previewLogo(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const previewImg = document.getElementById('preview-setting-logo');
+                    const previewIcon = document.getElementById('preview-setting-icon');
+                    const btnHapus = document.getElementById('btn-hapus-logo');
+                    
+                    previewImg.src = e.target.result;
+                    previewImg.classList.remove('hidden');
+                    previewIcon.classList.add('hidden');
+                    btnHapus.classList.remove('hidden');
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function hapusLogo() {
+            document.getElementById('input-setting-logo').value = '';
+            document.getElementById('preview-setting-logo').src = '';
+            document.getElementById('preview-setting-logo').classList.add('hidden');
+            document.getElementById('preview-setting-icon').classList.remove('hidden');
+            document.getElementById('btn-hapus-logo').classList.add('hidden');
+        }
+
+        document.getElementById('form-settings').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            appSettings.namaPondok = document.getElementById('input-setting-nama').value.trim();
+            appSettings.namaKelas = document.getElementById('input-setting-kelas').value.trim();
+            
+            const previewImg = document.getElementById('preview-setting-logo');
+            if (!previewImg.classList.contains('hidden')) {
+                appSettings.logoData = previewImg.src;
+            } else {
+                appSettings.logoData = '';
+            }
+
+            localStorage.setItem('appSettings', JSON.stringify(appSettings));
+            applySettings();
+            closeSettingsModal();
+            showMessage('Tersimpan', 'Pengaturan profil berhasil diperbarui.');
+        });
+
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            applySettings();
+            renderTableSantri();
+        });
+
+    </script>
+</body>
+</html>
